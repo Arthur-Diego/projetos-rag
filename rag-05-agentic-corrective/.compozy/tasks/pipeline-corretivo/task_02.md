@@ -1,5 +1,5 @@
 ---
-status: pending
+status: completed
 title: Serviços LLM atrás de Protocol
 type: backend
 complexity: medium
@@ -35,15 +35,15 @@ infraestrutura LLM e a orquestração.
 </requirements>
 
 ## Subtasks
-- [ ] 2.1 Protocols dos seis serviços (contratos que o grafo e os dublês implementam)
-- [ ] 2.2 `retrieval.py` sobre o repositório FAISS
-- [ ] 2.3 `grader.py` com saída estruturada `Grade{relevante, motivo}` por documento
-- [ ] 2.4 `rewrite.py` preservando `original_question`
-- [ ] 2.5 `web_search.py` (Tavily, máx. 3 resultados, degradação sem exceção)
-- [ ] 2.6 `generation.py` (responde só com os documentos do estado; recusa sem documentos)
-- [ ] 2.7 `hallucination_check.py` com veredito estruturado
-- [ ] 2.8 Mapeamento de erros OpenAI → exceção de serviço indisponível (matriz seção 6)
-- [ ] 2.9 Testes da seção ## Tests com clientes LLM dublês
+- [x] 2.1 Protocols dos seis serviços (contratos que o grafo e os dublês implementam)
+- [x] 2.2 `retrieval.py` sobre o repositório FAISS
+- [x] 2.3 `grader.py` com saída estruturada `Grade{relevante, motivo}` por documento
+- [x] 2.4 `rewrite.py` preservando `original_question`
+- [x] 2.5 `web_search.py` (Tavily, máx. 3 resultados, degradação sem exceção)
+- [x] 2.6 `generation.py` (responde só com os documentos do estado; recusa sem documentos)
+- [x] 2.7 `hallucination_check.py` com veredito estruturado
+- [x] 2.8 Mapeamento de erros OpenAI → exceção de serviço indisponível (matriz seção 6)
+- [x] 2.9 Testes da seção ## Tests com clientes LLM dublês
 
 ## Implementation Details
 Criar: `rag/service/__init__.py` e os seis módulos. Consumir de task_01: `config.py`
@@ -96,14 +96,14 @@ Convenções dos irmãos (exploração prévia):
 
 Sem `_tests.md` neste workflow — casos inline (dublês, sem chamadas pagas):
 
-- [ ] Grader com cliente estruturado dublê: documento relevante → `Grade(relevante=True)` mantido; irrelevante → descartado; resposta do dublê mapeada campo a campo (`relevante`, `motivo`)
-- [ ] Rewrite com dublê: recebe query atual E `original_question`; devolve query nova não vazia e diferente da atual
-- [ ] Web search sem `TAVILY_API_KEY` no config → resultado "indisponível" sem exceção e sem tentativa de rede
-- [ ] Web search com cliente dublê que lança timeout → resultado "indisponível" sem exceção propagada
-- [ ] Web search com dublê devolvendo 5 resultados → truncado em 3 documentos, `source`=URL, sem `page`/`distance`
-- [ ] Generation com documentos dublês → prompt contém somente os documentos passados; sem documentos → frase de recusa
-- [ ] Hallucination check com dublê: veredito fundamentado/não fundamentado mapeado corretamente
-- [ ] Cliente dublê lançando erro de indisponibilidade → exceção de serviço indisponível do projeto (a que vira 503)
+- [x] Grader com cliente estruturado dublê: documento relevante → `Grade(relevante=True)` mantido; irrelevante → descartado; resposta do dublê mapeada campo a campo (`relevante`, `motivo`)
+- [x] Rewrite com dublê: recebe query atual E `original_question`; devolve query nova não vazia e diferente da atual
+- [x] Web search sem `TAVILY_API_KEY` no config → resultado "indisponível" sem exceção e sem tentativa de rede
+- [x] Web search com cliente dublê que lança timeout → resultado "indisponível" sem exceção propagada
+- [x] Web search com dublê devolvendo 5 resultados → truncado em 3 documentos, `source`=URL, sem `page`/`distance`
+- [x] Generation com documentos dublês → prompt contém somente os documentos passados; sem documentos → frase de recusa
+- [x] Hallucination check com dublê: veredito fundamentado/não fundamentado mapeado corretamente
+- [x] Cliente dublê lançando erro de indisponibilidade → exceção de serviço indisponível do projeto (a que vira 503)
 
 ## Success Criteria
 - Every assigned test case implemented and passing

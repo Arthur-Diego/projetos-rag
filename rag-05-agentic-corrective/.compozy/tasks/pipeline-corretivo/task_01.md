@@ -1,5 +1,5 @@
 ---
-status: pending
+status: completed
 title: Fundamentos do pacote + repositório FAISS + ingestão
 type: backend
 complexity: medium
@@ -38,15 +38,15 @@ FAISS persistido em `data/faiss/` (ADR-002), facade de ingestão e entrypoint
 </requirements>
 
 ## Subtasks
-- [ ] 1.1 Estrutura do pacote `rag/` + `pyproject.toml` (mypy estrito, pytest) + `requirements.txt` pinado + `.env.example` + venv funcional
-- [ ] 1.2 `config.py` com env, tetos do ADR-004, chunking, k, timeout e validação de configuração
-- [ ] 1.3 `exceptions.py` com a hierarquia que a matriz de erros da seção 6 do FDD exige (índice ausente, validação, config ausente, serviço indisponível, limite do grafo)
-- [ ] 1.4 `domain/models.py` com Answer/Hit/Timings/IngestionReport/meta
-- [ ] 1.5 `repository/faiss_adapter.py` com save/load/busca k com distâncias e exceção de índice ausente
-- [ ] 1.6 `facade/ingestion.py` com o fluxo PyPDFLoader → split → embeddings → FAISS + validações
-- [ ] 1.7 `ingest.py` (CLI) com relatório impresso e exit codes
-- [ ] 1.8 Corpus de estudo em `pdfs/` (reaproveitado do rag-01)
-- [ ] 1.9 Testes da seção ## Tests com dublês de embeddings (sem API paga)
+- [x] 1.1 Estrutura do pacote `rag/` + `pyproject.toml` (mypy estrito, pytest) + `requirements.txt` pinado + `.env.example` + venv funcional
+- [x] 1.2 `config.py` com env, tetos do ADR-004, chunking, k, timeout e validação de configuração
+- [x] 1.3 `exceptions.py` com a hierarquia que a matriz de erros da seção 6 do FDD exige (índice ausente, validação, config ausente, serviço indisponível, limite do grafo)
+- [x] 1.4 `domain/models.py` com Answer/Hit/Timings/IngestionReport/meta
+- [x] 1.5 `repository/faiss_adapter.py` com save/load/busca k com distâncias e exceção de índice ausente
+- [x] 1.6 `facade/ingestion.py` com o fluxo PyPDFLoader → split → embeddings → FAISS + validações
+- [x] 1.7 `ingest.py` (CLI) com relatório impresso e exit codes
+- [x] 1.8 Corpus de estudo em `pdfs/` (reaproveitado do rag-01)
+- [x] 1.9 Testes da seção ## Tests com dublês de embeddings (sem API paga)
 
 ## Implementation Details
 Criar (raiz do projeto `rag-05-agentic-corrective/`):
@@ -115,13 +115,13 @@ em exploração prévia:
 
 Sem `_tests.md` neste workflow — casos inline (dublês, sem chamadas pagas):
 
-- [ ] `chunk_overlap >= chunk_size` na ingestão → exceção de validação com mensagem instrutiva (nunca índice corrompido)
-- [ ] `pdfs/` vazio → exceção de validação com instrução de adicionar PDFs
-- [ ] Ingestão com loader e embeddings dublês → `IngestionReport` com `pages`, `chunks > 0`, `chunk_size`, `chunk_overlap`, `previous_chunks`, `seconds`; reingestão reporta `previous_chunks` da rodada anterior
-- [ ] Repositório FAISS com embeddings dublê determinístico: round-trip `save_local`/`load_local` em diretório temporário preserva a busca; busca devolve até k documentos com `source`, `page`, `distance`
-- [ ] Carregar índice de diretório inexistente → exceção de índice ausente (a que vira 409)
-- [ ] Config sem `OPENAI_API_KEY` → exceção `CONFIG_MISSING`; sem `TAVILY_API_KEY` → objeto de config válido com web search marcado indisponível
-- [ ] Tetos default do config: `max_attempts == 2` e `max_regeneration_attempts == 2` (invariante do ADR-004)
+- [x] `chunk_overlap >= chunk_size` na ingestão → exceção de validação com mensagem instrutiva (nunca índice corrompido)
+- [x] `pdfs/` vazio → exceção de validação com instrução de adicionar PDFs
+- [x] Ingestão com loader e embeddings dublês → `IngestionReport` com `pages`, `chunks > 0`, `chunk_size`, `chunk_overlap`, `previous_chunks`, `seconds`; reingestão reporta `previous_chunks` da rodada anterior
+- [x] Repositório FAISS com embeddings dublê determinístico: round-trip `save_local`/`load_local` em diretório temporário preserva a busca; busca devolve até k documentos com `source`, `page`, `distance`
+- [x] Carregar índice de diretório inexistente → exceção de índice ausente (a que vira 409)
+- [x] Config sem `OPENAI_API_KEY` → exceção `CONFIG_MISSING`; sem `TAVILY_API_KEY` → objeto de config válido com web search marcado indisponível
+- [x] Tetos default do config: `max_attempts == 2` e `max_regeneration_attempts == 2` (invariante do ADR-004)
 
 ## Success Criteria
 - Every assigned test case implemented and passing

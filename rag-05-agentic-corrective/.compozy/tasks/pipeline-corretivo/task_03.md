@@ -1,5 +1,5 @@
 ---
-status: pending
+status: completed
 title: Grafo LangGraph — estado, nós, arestas e montagem
 type: backend
 complexity: high
@@ -37,16 +37,16 @@ ADR-004 como circuit breaker e a prova por contagem do pior caso.
 </requirements>
 
 ## Subtasks
-- [ ] 3.1 `state.py` — TypedDict/estado do grafo com contadores, steps e timings
-- [ ] 3.2 `nodes.py` — retrieve, grade, rewrite, web_search, generate, check_hallucination (cada um com sua linha de `steps` e seu timing)
-- [ ] 3.3 `edges.py` — `decidir` (3 saídas) e a aresta pós-checagem (fim | regenerate), tetos do config
-- [ ] 3.4 `build.py` — montagem do StateGraph, entry/exit, recursion_limit, stream()
-- [ ] 3.5 Tradução do estado final para o shape `Answer` + `meta` (seção 5 do FDD) — `attempts`, `regenerations`, `web_search_used`, `grounded`, `final_question`, `steps`
-- [ ] 3.6 Testes das arestas (## Tests): 3 casos do `decidir`
-- [ ] 3.7 Testes dos dois tetos do ADR-004
-- [ ] 3.8 Teste da degradação web (sem chave e com erro)
-- [ ] 3.9 Teste de pior caso por contagem (critério 3 do FDD)
-- [ ] 3.10 Teste do roteamento dos `steps` (caminho curto e caminho longo)
+- [x] 3.1 `state.py` — TypedDict/estado do grafo com contadores, steps e timings
+- [x] 3.2 `nodes.py` — retrieve, grade, rewrite, web_search, generate, check_hallucination (cada um com sua linha de `steps` e seu timing)
+- [x] 3.3 `edges.py` — `decidir` (3 saídas) e a aresta pós-checagem (fim | regenerate), tetos do config
+- [x] 3.4 `build.py` — montagem do StateGraph, entry/exit, recursion_limit, stream()
+- [x] 3.5 Tradução do estado final para o shape `Answer` + `meta` (seção 5 do FDD) — `attempts`, `regenerations`, `web_search_used`, `grounded`, `final_question`, `steps`
+- [x] 3.6 Testes das arestas (## Tests): 3 casos do `decidir`
+- [x] 3.7 Testes dos dois tetos do ADR-004
+- [x] 3.8 Teste da degradação web (sem chave e com erro)
+- [x] 3.9 Teste de pior caso por contagem (critério 3 do FDD)
+- [x] 3.10 Teste do roteamento dos `steps` (caminho curto e caminho longo)
 
 ## Implementation Details
 Criar: `rag/graph/__init__.py`, `state.py`, `nodes.py`, `edges.py`, `build.py`;
@@ -95,16 +95,16 @@ Convenções dos irmãos (exploração prévia):
 Sem `_tests.md` neste workflow — casos inline (dublês dos Protocols, sem chamadas pagas).
 Núcleo dos critérios 2 e 3 da seção 9 do FDD:
 
-- [ ] `decidir` caso 1: grade aprova ≥1 documento → próximo nó é `generate` (sem rewrite, sem web)
-- [ ] `decidir` caso 2: grade zera documentos com `attempts < 2` → próximo nó é `rewrite` e `attempts` incrementa
-- [ ] `decidir` caso 3: grade zera documentos com `attempts == 2` → próximo nó é `web_search` (nunca terceiro rewrite)
-- [ ] Teto de reescrita: grader dublê que sempre reprova → exatamente 2 rewrites e 3 retrieves, depois web_search
-- [ ] Teto de regeneração: checker dublê que sempre reprova → exatamente 2 regenerações (3 gerações), entrega com `grounded=false`, sem loop
-- [ ] Degradação sem chave: web_search indisponível → step `"web_search: indisponível"`, `web_search_used=false`, segue a generate; com zero documentos → `refused=true` e checagem pulada
-- [ ] Degradação com erro em runtime: dublê web que falha → mesmo comportamento, nenhuma exceção escapa do grafo
-- [ ] Pior caso por contagem (critério 3): dublês com contadores provam ≤3 chamadas de retrieve, ≤3 de generation, ≤1 de web_search e grades correspondentes às rodadas de retrieve
-- [ ] Roteamento dos steps — caminho curto: pergunta coberta → `steps` contém retrieve/grade/generate/check e NÃO contém rewrite nem web_search
-- [ ] Roteamento dos steps — caminho longo: `steps` registra a ordem completa com rewrites e web_search; `final_question` é a query da última rodada; `meta.attempts`/`regenerations` batem com os contadores dos dublês
+- [x] `decidir` caso 1: grade aprova ≥1 documento → próximo nó é `generate` (sem rewrite, sem web)
+- [x] `decidir` caso 2: grade zera documentos com `attempts < 2` → próximo nó é `rewrite` e `attempts` incrementa
+- [x] `decidir` caso 3: grade zera documentos com `attempts == 2` → próximo nó é `web_search` (nunca terceiro rewrite)
+- [x] Teto de reescrita: grader dublê que sempre reprova → exatamente 2 rewrites e 3 retrieves, depois web_search
+- [x] Teto de regeneração: checker dublê que sempre reprova → exatamente 2 regenerações (3 gerações), entrega com `grounded=false`, sem loop
+- [x] Degradação sem chave: web_search indisponível → step `"web_search: indisponível"`, `web_search_used=false`, segue a generate; com zero documentos → `refused=true` e checagem pulada
+- [x] Degradação com erro em runtime: dublê web que falha → mesmo comportamento, nenhuma exceção escapa do grafo
+- [x] Pior caso por contagem (critério 3): dublês com contadores provam ≤3 chamadas de retrieve, ≤3 de generation, ≤1 de web_search e grades correspondentes às rodadas de retrieve
+- [x] Roteamento dos steps — caminho curto: pergunta coberta → `steps` contém retrieve/grade/generate/check e NÃO contém rewrite nem web_search
+- [x] Roteamento dos steps — caminho longo: `steps` registra a ordem completa com rewrites e web_search; `final_question` é a query da última rodada; `meta.attempts`/`regenerations` batem com os contadores dos dublês
 
 ## Success Criteria
 - Every assigned test case implemented and passing

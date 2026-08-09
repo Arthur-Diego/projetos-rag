@@ -1,5 +1,5 @@
 ---
-status: pending
+status: completed
 title: Entrypoints — presenter, CLI ask, composition e API FastAPI
 type: backend
 complexity: medium
@@ -37,13 +37,13 @@ projeto é utilizável por humano (CLI) e pelo frontend genérico (API).
 </requirements>
 
 ## Subtasks
-- [ ] 4.1 `composition.py` (raiz) — montagem das CLIs: config validado, serviços reais, grafo compilado, facade de ingestão
-- [ ] 4.2 `rag/presenter/console_reporter.py` e `json_presenter.py` — stream nó a nó + resumo final; JSON com regra de omissão
-- [ ] 4.3 `ask.py` — CLI com --k, validação, stream e exit codes
-- [ ] 4.4 `serve.py` — 4 rotas, modelos de request/response, handler de exceções → Problem
-- [ ] 4.5 Tradução Answer/meta/timings do estado do grafo para o JSON do contrato (409/422/500/503 inclusos)
-- [ ] 4.6 /health com sondagem do índice e /capabilities com os parâmetros declarados
-- [ ] 4.7 Testes da seção ## Tests (TestClient + dublês)
+- [x] 4.1 `composition.py` (raiz) — montagem das CLIs: config validado, serviços reais, grafo compilado, facade de ingestão
+- [x] 4.2 `rag/presenter/console_reporter.py` e `json_presenter.py` — stream nó a nó + resumo final; JSON com regra de omissão
+- [x] 4.3 `ask.py` — CLI com --k, validação, stream e exit codes
+- [x] 4.4 `serve.py` — 4 rotas, modelos de request/response, handler de exceções → Problem
+- [x] 4.5 Tradução Answer/meta/timings do estado do grafo para o JSON do contrato (409/422/500/503 inclusos)
+- [x] 4.6 /health com sondagem do índice e /capabilities com os parâmetros declarados
+- [x] 4.7 Testes da seção ## Tests (TestClient + dublês)
 
 ## Implementation Details
 Criar: `composition.py` (na RAIZ, fora de `rag/` — "não é camada", precedente
@@ -111,16 +111,16 @@ carregar (refused=false, hits não vazio, meta.steps não vazio, timings numéri
 
 Sem `_tests.md` neste workflow — casos inline (TestClient com grafo/serviços dublês, sem rede):
 
-- [ ] /ask 200 shape completo: `meta` com `steps` não vazio, `attempts`, `regenerations`, `web_search_used`, `grounded`, `final_question` e `grade_s`/`check_s`; `timings` APENAS com chaves do contrato (`search_s`, `generation_s`, `rewrite_s` opcional); `hits` com `source`/`page`/`distance`/`excerpt`
-- [ ] /ask sem índice → 409 Problem com instrução de rodar a ingestão
-- [ ] /ask com `k=99` → 422 Problem; com `k=0` → 422; com `question` vazia → 422 (validação antes do grafo: dublês não podem ter sido chamados)
-- [ ] /ask com exceção de indisponibilidade OpenAI no dublê → 503 Problem `SERVICE_UNAVAILABLE`
-- [ ] /ask com `options` contendo chave desconhecida → ignorada, 200 normal
-- [ ] /ingest 200 → IngestionReport completo; overlap >= chunk_size → 422; `pdfs/` vazio → 422
-- [ ] /health com índice dublê carregável → `status="ok"` + 4 campos; sem índice → `status="degraded"`
-- [ ] /capabilities → `features` exatos e `parameters` com `k` (default 4, 1–20) e chunking com `applies_to: ["ingest"]`
-- [ ] CLI `ask.py` sem índice (dublê) → exit code 1 e mensagem equivalente ao 409; `--k 99` → erro de validação e exit 1
-- [ ] Recusa ponta a ponta com dublês (zero documentos, web indisponível) → 200 com `refused=true`, `grounded=false`, sem `citations`
+- [x] /ask 200 shape completo: `meta` com `steps` não vazio, `attempts`, `regenerations`, `web_search_used`, `grounded`, `final_question` e `grade_s`/`check_s`; `timings` APENAS com chaves do contrato (`search_s`, `generation_s`, `rewrite_s` opcional); `hits` com `source`/`page`/`distance`/`excerpt`
+- [x] /ask sem índice → 409 Problem com instrução de rodar a ingestão
+- [x] /ask com `k=99` → 422 Problem; com `k=0` → 422; com `question` vazia → 422 (validação antes do grafo: dublês não podem ter sido chamados)
+- [x] /ask com exceção de indisponibilidade OpenAI no dublê → 503 Problem `SERVICE_UNAVAILABLE`
+- [x] /ask com `options` contendo chave desconhecida → ignorada, 200 normal
+- [x] /ingest 200 → IngestionReport completo; overlap >= chunk_size → 422; `pdfs/` vazio → 422
+- [x] /health com índice dublê carregável → `status="ok"` + 4 campos; sem índice → `status="degraded"`
+- [x] /capabilities → `features` exatos e `parameters` com `k` (default 4, 1–20) e chunking com `applies_to: ["ingest"]`
+- [x] CLI `ask.py` sem índice (dublê) → exit code 1 e mensagem equivalente ao 409; `--k 99` → erro de validação e exit 1
+- [x] Recusa ponta a ponta com dublês (zero documentos, web indisponível) → 200 com `refused=true`, `grounded=false`, sem `citations`
 
 ## Success Criteria
 - Every assigned test case implemented and passing
