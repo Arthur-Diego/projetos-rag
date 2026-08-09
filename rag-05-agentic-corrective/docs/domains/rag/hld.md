@@ -65,8 +65,8 @@ Padrões adotados
 
 | Componente | Responsabilidades | Dependências |
 | ----------- | ----------------- | ------------ |
-| `graph/` (QueryGraph) | Montar o StateGraph: nós retrieve, grade, rewrite, web_search, generate, check_hallucination; arestas condicionais `decidir` (pós-grade) e `verificar_fundamentacao` (pós-generate) | `service/`, `config` |
-| `GraphState` | Contrato do grafo: `question`, `original_question`, `documents`, `generation`, `attempts`, `regeneration_attempts`, `steps` (acumulado com `operator.add`) | typing |
+| `graph/` (QueryGraph) | Montar o StateGraph: nós retrieve, grade, rewrite, web_search, generate, check_hallucination; TRÊS arestas condicionais: `decidir` (pós-grade), `decidir_checagem` (pós-generate, desvia a recusa da checagem) e `verificar_fundamentacao` (pós-check_hallucination) | `service/`, `config` |
+| `GraphState` | Contrato do grafo: `question`, `original_question`, `documents`, `answer`, `refused`, `attempts`, `regeneration_attempts`, `web_search_used`, `grounded`, `steps` (acumulado com `operator.add`) e seis canais de tempo (`search_s`, `rewrite_s`, `generation_s`, `grade_s`, `web_search_s`, `check_s`, reducer `sum_seconds`: "não rodou" = chave ausente) | typing |
 | `service/RetrievalService` | Buscar k documentos no índice | `repository/` |
 | `service/GraderService` | Julgar relevância documento a documento, saída estruturada `Grade` | OpenAI |
 | `service/RewriteService` | Reescrever a query preservando `original_question` | OpenAI |
@@ -75,8 +75,8 @@ Padrões adotados
 | `service/HallucinationCheckService` | Comparar resposta com documentos, saída estruturada | OpenAI |
 | `facade/IngestionFacade` | Ingestão linear: PyPDFLoader, split, embeddings, persistir índice | `repository/`, OpenAI |
 | `repository/` (FaissAdapter) | Índice FAISS in-process; `save_local`/`load_local` em `data/faiss/` | faiss-cpu |
-| `presenter/ConsoleReporter` | Saída CLI com o caminho percorrido (`steps`) | `domain` |
-| `serve.py` | FastAPI com as rotas do contrato compartilhado | `graph/`, `facade/` |
+| `presenter/` (ConsoleReporter, JsonPresenter) | ConsoleReporter: saída CLI com o caminho percorrido (`steps`); JsonPresenter: serialização HTTP com regra de omissão (opcional ausente é omitido, nunca null) | `domain` |
+| `rag/api/` + `serve.py` magro | Camada HTTP no padrão do rag-04: `app.py` (fábrica), `dependencies.py` (caches de escopo de processo), `descriptor.py`, `error_handlers.py` (exceção → Problem), `schemas.py`, `routes/{ask,ingest,meta}.py`; `serve.py` só publica o app | `graph/`, `facade/`, `presenter/` |
 | `ingest.py`, `ask.py` | Entrypoints CLI; montagem em `composition.py` | tudo acima |
 | `config.py` (RagProperties) | `.env`: chaves, limites de ciclo, k, modelo | python-dotenv |
 
@@ -114,8 +114,9 @@ Entidades principais
 
 Relações
 - `Answer` agrega os documentos aprovados no grading e o caminho `steps`
-- `documents` do estado misturam origem local (FAISS) e web (Tavily), marcada na
-  metadata de cada documento
+- `documents` do estado nunca misturam origens: `web_search` só roda quando `grade`
+  zerou os documentos locais e SUBSTITUI o campo. A distinção é estrutural, não por
+  metadata: documento da web tem `source` = URL e `page`/`distance` ausentes
 
 Fonte de verdade
 - `pdfs/` é a fonte do corpus; `data/faiss/` é derivado e reconstruível por
@@ -220,8 +221,9 @@ Dashboards e alertas
 - **Probabilidade:** baixa
 - **Impacto:** nó web_search falha no caminho de fallback
 - **Mitigação:**
-  - Erro tratado no nó: degrada para `generate` com o que houver no estado, marcando a
-    resposta como não fundamentada
+  - Erro tratado no nó: degrada para `generate` com o que houver no estado; sem
+    documento nenhum, a resposta é a recusa honesta (`refused=true`) — conforme a
+    seção 4/6 do FDD, que vence aqui
 - **Plano de contingência:** flag de configuração desliga o fallback web
 
 #### Custo do grading (k chamadas por rodada de retrieve)

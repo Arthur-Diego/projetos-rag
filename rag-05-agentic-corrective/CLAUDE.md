@@ -10,9 +10,12 @@ Tavily) → checagem de alucinação.
 O guia da trilha inteira está em `../README.md`, seção "Projeto 5". Base conceitual:
 [Corrective RAG (2024)](https://arxiv.org/abs/2401.15884).
 
-> **Estado: terreno documentado (dd-greenfield, 08/08/2026).** Stack confirmada
-> (`docs/guidelines/README.md`), HLD do domínio rag fechado e ADRs 001 a 005 escritos.
-> Pendente: primeira feature (pipeline agêntico corretivo ponta a ponta) via dd-feature.
+> **Estado: primeira feature implementada e validada (dd-feature, 09/08/2026).**
+> Feature `pipeline-corretivo` completa: grafo LangGraph com os dois ciclos limitados,
+> FAISS persistido, CLI com `stream()` e API do contrato 1.2.0. FDD em
+> `docs/domains/rag/features/pipeline-corretivo-fdd.md`; evidências da validação real
+> em `docs/domains/rag/features/pipeline-corretivo-validacao.md`. Pendente:
+> `TAVILY_API_KEY` para o caminho ideal do fallback web (hoje degrada honestamente).
 
 ## Documentação
 
@@ -65,7 +68,19 @@ O `.env` deste projeto tem **três** chaves (modelo em `.env.example`):
 
 ## Rodar
 
-Pendente — definido na primeira feature.
+Sempre dentro do venv (`python3 -m venv .venv && source .venv/bin/activate &&
+pip install -r requirements.txt`):
+
+```bash
+.venv/bin/python ingest.py                          # ingere pdfs/ -> data/faiss/
+.venv/bin/python ask.py "Quem é o professor de Poções?" [--k 4]   # stream() nó a nó
+.venv/bin/python serve.py                           # API na 127.0.0.1:8080
+.venv/bin/python -m mypy && .venv/bin/python -m pytest             # qualidade
+```
+
+Se a 8080 estiver ocupada: `.venv/bin/python -m uvicorn serve:app --port 8081`.
+Coleção Postman em `docs/domains/rag/postman/` (newman; o cenário 409 exige
+`data/faiss/` ausente).
 
 ## Notas de ambiente
 

@@ -15,7 +15,9 @@ flowchart TD
 
     loader --> vazio{"pdfs/ vazio?"}
     vazio -- sim --> err422b["422 Problem<br/>coloque PDFs em pdfs/"]
-    vazio -- não --> paginas["Documentos por página<br/>metadados source e page"]
+    vazio -- não --> semTexto{"nenhuma página com<br/>texto extraível?"}
+    semTexto -- sim --> err422c["422 Problem<br/>corpus sem texto extraível"]
+    semTexto -- não --> paginas["Documentos por página<br/>metadados source e page"]
 
     paginas --> splitter["RecursiveCharacterTextSplitter<br/>chunk_size 1000, overlap 150"]
     splitter --> chunks["Chunks com metadados preservados"]

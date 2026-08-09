@@ -57,7 +57,9 @@ Suposições e restrições:
 - Pacotes `rag/` completos: `config.py`, `exceptions.py`, `domain/models.py`,
   `graph/` (estado, nós, arestas, montagem), `service/` (retrieval, grader, rewrite,
   web_search, generation, hallucination_check), `repository/` (FAISS persistido),
-  `facade/` (IngestionFacade), `presenter/` (ConsoleReporter), `composition.py`.
+  `facade/` (IngestionFacade), `presenter/` (ConsoleReporter e JsonPresenter),
+  `rag/api/` (camada HTTP no padrão do rag-04, com `serve.py` magro), `composition.py`
+  na raiz.
 - Entrypoints: `ingest.py`, `ask.py` (com `stream()` do grafo visível), `serve.py`
   (FastAPI com as 4 rotas da 1.2.0).
 - Suíte pytest com dublês e mypy configurado no `pyproject.toml`.
@@ -108,7 +110,9 @@ Suposições e restrições:
   e volta a `generate` (máximo 2). Estourado o teto, entrega mesmo assim com
   `meta.grounded=false`.
 - **Recusa**: `refused=true` implica `citations` ausente e checagem de alucinação
-  pulada (recusa não precisa de fundamentação).
+  pulada (recusa não precisa de fundamentação). Dois gatilhos: ausência de documentos
+  no estado, OU o modelo devolver a frase de recusa mesmo com documentos (contexto
+  insuficiente para concluir) — neste segundo caso `hits` sai não vazio.
 - **Ingestão** (`POST /ingest` ou `ingest.py`): PyPDFLoader sobre `pdfs/`, split
   (chunk_size 1000, overlap 150, defaults expostos em `/capabilities`), embeddings,
   índice FAISS reconstruído e salvo em `data/faiss/` (substitui o anterior). Devolve
@@ -163,7 +167,10 @@ Nenhuma rota, campo obrigatório ou status novo. Extras do projeto vão em `Answ
 }
 ```
 
-Semântica dos campos de `meta` (todos sempre presentes na resposta 200):
+Semântica dos campos de `meta` (`steps`, `attempts`, `regenerations`,
+`web_search_used`, `grounded` e `final_question` sempre presentes na resposta 200;
+os tempos de estágio são omitidos quando o estágio não rodou — regra de omissão da
+1.2.0: ausente quando não rodou, nunca zero):
 - `steps`: lista ordenada dos nós executados, com resumo de 1 linha por nó.
 - `attempts`: reescritas de query executadas (0 a 2).
 - `regenerations`: regenerações pós-checagem (0 a 2).
@@ -175,7 +182,8 @@ Semântica dos campos de `meta` (todos sempre presentes na resposta 200):
   houve reescrita).
 - `grade_s`, `web_search_s`, `check_s` (números, segundos): tempos dos estágios que o
   contrato não prevê em `timings`; `timings` fica com `search_s`, `rewrite_s`,
-  `generation_s`.
+  `generation_s`. Presentes apenas quando o estágio rodou (ex.: caminho curto sai sem
+  `web_search_s`; recusa sai sem `check_s`).
 
 **POST /ingest**
 - Tipo: endpoint
@@ -191,9 +199,11 @@ Semântica dos campos de `meta` (todos sempre presentes na resposta 200):
 
 **GET /health**
 - Tipo: endpoint
-- Semântica: 200 sempre que o processo está de pé; `status="ok"` com índice carregável,
+- Semântica: 200 com o processo de pé; `status="ok"` com índice carregável,
   `status="degraded"` sem índice (frontend mostra "rode a ingestão"). Campos:
-  `project`, `indexed_chunks`, `embedding_model`, `embedding_dimensions`.
+  `project`, `indexed_chunks`, `embedding_model`, `embedding_dimensions`. O 503 do
+  contrato é honrado quando o diretório do índice está ilegível (OSError) — decisão
+  registrada na validação: o contrato vence (`docs/domains/rag/postman/divergencias.md`).
 
 **GET /capabilities**
 - Tipo: endpoint

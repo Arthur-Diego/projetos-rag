@@ -18,9 +18,11 @@ stateDiagram-v2
     state "generate — responde apenas com os documentos do estado" as generate
     state "check_hallucination — compara resposta e documentos" as checkHalluc
 
-    %% Arestas condicionais (rag/graph/edges.py)
+    %% Arestas condicionais (rag/graph/edges.py): decidir (pós-grade),
+    %% decidir_checagem (pós-generate) e verificar_fundamentacao (pós-check)
     state decidir <<choice>>
-    state veredito <<choice>>
+    state decidir_checagem <<choice>>
+    state verificar_fundamentacao <<choice>>
 
     [*] --> retrieve
 
@@ -34,13 +36,14 @@ stateDiagram-v2
     rewrite --> retrieve : attempts + 1 (no máximo 2 reescritas)
     webSearch --> generate : 1 única busca web por execução
 
-    generate --> checkHalluc : refused = false
-    generate --> [*] : refused = true (sem documentos) — checagem pulada, grounded = false
+    generate --> decidir_checagem
+    decidir_checagem --> checkHalluc : refused = false
+    decidir_checagem --> [*] : refused = true — checagem pulada, grounded = false
 
-    checkHalluc --> veredito
-    veredito --> [*] : fundamentada — grounded = true
-    veredito --> generate : não fundamentada e regeneration_attempts < 2
-    veredito --> [*] : teto de regeneração estourado — entrega com grounded = false
+    checkHalluc --> verificar_fundamentacao
+    verificar_fundamentacao --> [*] : fundamentada — grounded = true
+    verificar_fundamentacao --> generate : não fundamentada e regeneration_attempts < 2
+    verificar_fundamentacao --> [*] : teto de regeneração estourado — entrega com grounded = false
 
     note left of retrieve
       Invariantes do ADR-004, verificados por teste de unidade sem API paga.
@@ -55,6 +58,9 @@ stateDiagram-v2
       marca meta.web_search_used = false e segue para generate
       com os documentos que houver. Sem documento nenhum,
       generate devolve a frase de recusa com refused = true.
+      Recusa também ocorre COM documentos, quando o modelo
+      devolve a frase de recusa (contexto insuficiente) —
+      nesse caso hits sai não vazio.
       A falha do fallback nunca vira erro HTTP.
     end note
 ```

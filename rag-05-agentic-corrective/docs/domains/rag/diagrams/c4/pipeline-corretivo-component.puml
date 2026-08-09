@@ -11,11 +11,11 @@ ContainerDb_Ext(faiss_disk, "data/faiss/", "Índice FAISS persistido (ADR-002)")
 ContainerDb_Ext(pdfs, "pdfs/", "Corpus de estudo em PDF")
 
 Container_Boundary(proc, "Processo Python (serve.py / ask.py / ingest.py)") {
-    Component(serve, "serve.py", "FastAPI", "4 rotas do contrato 1.2.0; valida question e k antes do grafo; erros como Problem (409, 422, 500, 503).")
+    Component(serve, "rag/api/ + serve.py magro", "FastAPI", "app.py (fábrica), dependencies.py (caches de processo), descriptor.py, error_handlers.py, schemas.py, routes/{ask,ingest,meta}.py. 4 rotas do contrato 1.2.0; valida question e k antes do grafo; erros como Problem (409, 422, 500, 503). serve.py só publica o app.")
     Component(composition, "composition.py", "Composition root", "Monta serviços, repositório, facade e grafo; injeta dependências via typing.Protocol.")
     Component(config, "config.py (RagProperties)", "python-dotenv", "Chaves do .env, tetos de ciclo (attempts <= 2, regeneration_attempts <= 2), k default, modelos.")
 
-    Component(graph_build, "graph/ (QueryGraph)", "LangGraph StateGraph", "state.py, nodes.py, edges.py, build.py. Nós: retrieve, grade, rewrite, web_search, generate, check_hallucination. Arestas condicionais: decidir e verificar_fundamentacao. GraphState acumula steps.")
+    Component(graph_build, "graph/ (QueryGraph)", "LangGraph StateGraph", "state.py, nodes.py, edges.py, build.py. Nós: retrieve, grade, rewrite, web_search, generate, check_hallucination. Arestas condicionais: decidir (pós-grade), decidir_checagem (pós-generate, desvia a recusa) e verificar_fundamentacao (pós-check). GraphState acumula steps e seis canais de tempo.")
 
     Component(svc_retrieval, "service/RetrievalService", "Python", "Busca k documentos no índice FAISS.")
     Component(svc_grader, "service/GraderService", "Python + Pydantic", "Julga relevância documento a documento; saída estruturada Grade{relevante, motivo}.")
@@ -26,7 +26,7 @@ Container_Boundary(proc, "Processo Python (serve.py / ask.py / ingest.py)") {
 
     Component(repo, "repository/FaissAdapter", "faiss-cpu", "Índice FAISS in-process; save_local/load_local em data/faiss/.")
     Component(facade_ing, "facade/IngestionFacade", "Python", "Ingestão linear: PyPDFLoader, split (1000/150), embeddings, reconstrói e persiste o índice.")
-    Component(presenter, "presenter/ConsoleReporter", "Python", "Saída CLI: resposta, hits e o caminho percorrido (steps).")
+    Component(presenter, "presenter/ (ConsoleReporter + JsonPresenter)", "Python", "ConsoleReporter: saída CLI com resposta, hits e steps. JsonPresenter: serialização HTTP com regra de omissão (opcional ausente é omitido, nunca null).")
 }
 
 Rel(arthur, presenter, "Vê a saída de ask.py/ingest.py")
