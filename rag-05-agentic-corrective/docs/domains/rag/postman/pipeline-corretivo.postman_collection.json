@@ -1,0 +1,351 @@
+{
+  "info": {
+    "name": "pipeline-corretivo (RAG agêntico corretivo ponta a ponta)",
+    "description": "Coleção gerada a partir do FDD docs/domains/rag/features/pipeline-corretivo-fdd.md (seção 5, contratos públicos), validada contra o contrato compartilhado ../docs/contracts/rag-api.yaml (versão 1.2.0).\n\nA ordem das pastas é a ordem de execução do critério de aceite 7 do FDD: health, capabilities, /ask 409 ANTES da ingestão, /ingest 200, /ask 200 depois da ingestão, e os 422 de validação por último. Rodar fora de ordem invalida o cenário do 409 (depois da ingestão o índice existe e a rota devolve 200).\n\nExtras agênticos do projeto ficam exclusivamente em Answer.meta (steps, attempts, regenerations, web_search_used, grounded, final_question, grade_s, web_search_s, check_s), conforme FDD seção 5 e a regra da 1.2.0 de evolução aditiva.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "question", "value": "Quem é o professor de Poções?" }
+  ],
+  "item": [
+    {
+      "name": "saude e capacidades",
+      "description": "FDD seção 5: GET /health (linhas 192-196) e GET /capabilities (linhas 198-201).",
+      "item": [
+        {
+          "name": "GET /health — 200 (ok ou degraded)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('status é ok ou degraded (degraded esperado antes da ingestão)', function () {",
+                  "    pm.expect(['ok', 'degraded']).to.include(body.status);",
+                  "});",
+                  "",
+                  "pm.test('campos do FDD presentes: project, embedding_model', function () {",
+                  "    pm.expect(body).to.have.property('project');",
+                  "    pm.expect(body).to.have.property('embedding_model');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "FDD seção 5 (linhas 192-196): 200 sempre que o processo está de pé; status=ok com índice carregável, status=degraded sem índice. Campos: project, indexed_chunks, embedding_model, embedding_dimensions."
+          }
+        },
+        {
+          "name": "GET /capabilities — 200 com features ask e ingest",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('features contém ask e ingest', function () {",
+                  "    pm.expect(body.features).to.include('ask');",
+                  "    pm.expect(body.features).to.include('ingest');",
+                  "});",
+                  "",
+                  "pm.test('parameters.k: integer, default 4, 1 a 20', function () {",
+                  "    pm.expect(body.parameters).to.have.property('k');",
+                  "    pm.expect(body.parameters.k.type).to.eql('integer');",
+                  "    pm.expect(body.parameters.k.default).to.eql(4);",
+                  "    pm.expect(body.parameters.k.minimum).to.eql(1);",
+                  "    pm.expect(body.parameters.k.maximum).to.eql(20);",
+                  "});",
+                  "",
+                  "pm.test('parameters de ingestão com applies_to [ingest]', function () {",
+                  "    pm.expect(body.parameters).to.have.property('chunk_size');",
+                  "    pm.expect(body.parameters).to.have.property('chunk_overlap');",
+                  "    pm.expect(body.parameters.chunk_size.applies_to).to.include('ingest');",
+                  "    pm.expect(body.parameters.chunk_overlap.applies_to).to.include('ingest');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/capabilities",
+              "host": ["{{baseUrl}}"],
+              "path": ["capabilities"]
+            },
+            "description": "FDD seção 5 (linhas 198-201): 200 com features [ask, ingest] e parameters k (integer, default 4, 1 a 20), chunk_size e chunk_overlap (applies_to: [ingest])."
+          }
+        }
+      ]
+    },
+    {
+      "name": "erros — pré-ingestão",
+      "description": "FDD seção 6, linha 218: índice ausente no /ask devolve 409 Problem com instrução de rodar a ingestão. Este cenário SÓ vale antes do POST /ingest — por isso esta pasta vem antes da pasta de ingestão.",
+      "item": [
+        {
+          "name": "POST /ask — 409 índice vazio (antes da ingestão)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409 antes da ingestão', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('corpo é Problem (title e detail obrigatórios)', function () {",
+                  "    pm.expect(body).to.have.property('title');",
+                  "    pm.expect(body).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"{{question}}\",\n  \"options\": { \"k\": 4 }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": ["{{baseUrl}}"],
+              "path": ["ask"]
+            },
+            "description": "FDD seção 5 (linha 134): 409 = índice vazio, rode a ingestão. FDD seção 6 (linha 218): 409 Problem com instrução de rodar a ingestão. Pré-condição: data/faiss/ ausente (serviço recém-subido, sem ingestão)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "ingestão",
+      "description": "FDD seção 5, POST /ingest (linhas 180-190).",
+      "item": [
+        {
+          "name": "POST /ingest — 200 IngestionReport",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('IngestionReport: pages, chunks, seconds presentes', function () {",
+                  "    pm.expect(body).to.have.property('pages');",
+                  "    pm.expect(body).to.have.property('chunks');",
+                  "    pm.expect(body).to.have.property('seconds');",
+                  "});",
+                  "",
+                  "pm.test('chunks > 0 (critério de aceite 4 do FDD)', function () {",
+                  "    pm.expect(body.chunks).to.be.above(0);",
+                  "});",
+                  "",
+                  "pm.test('ecoa chunk_size e chunk_overlap enviados', function () {",
+                  "    pm.expect(body.chunk_size).to.eql(1000);",
+                  "    pm.expect(body.chunk_overlap).to.eql(150);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"options\": { \"chunk_size\": 1000, \"chunk_overlap\": 150 }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/ingest",
+              "host": ["{{baseUrl}}"],
+              "path": ["ingest"]
+            },
+            "description": "FDD seção 5 (linhas 180-190): corpo opcional { options: { chunk_size: 1000, chunk_overlap: 150 } }; 200 devolve IngestionReport. Operação cara (embeddings pagos) e destrutiva (substitui o índice anterior em data/faiss/)."
+          }
+        }
+      ]
+    },
+    {
+      "name": "ask",
+      "description": "FDD seção 5, POST /ask (linhas 129-178). Caminho curto do fluxo principal (seção 4): retrieve, grade, generate, check — sem rewrite e sem web_search.",
+      "item": [
+        {
+          "name": "POST /ask — 200 caminho curto (pergunta coberta pelo corpus)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('refused é false', function () {",
+                  "    pm.expect(body.refused).to.eql(false);",
+                  "});",
+                  "",
+                  "pm.test('hits não vazio', function () {",
+                  "    pm.expect(body.hits).to.be.an('array').that.is.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('meta.steps presente e não vazio (invariante da seção 6 do FDD)', function () {",
+                  "    pm.expect(body.meta).to.be.an('object');",
+                  "    pm.expect(body.meta.steps).to.be.an('array').that.is.not.empty;",
+                  "});",
+                  "",
+                  "pm.test('timings.search_s e timings.generation_s presentes', function () {",
+                  "    pm.expect(body.timings).to.be.an('object');",
+                  "    pm.expect(body.timings.search_s).to.be.a('number');",
+                  "    pm.expect(body.timings.generation_s).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"{{question}}\",\n  \"options\": { \"k\": 4 }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": ["{{baseUrl}}"],
+              "path": ["ask"]
+            },
+            "description": "FDD seção 5 (linhas 139-163): exemplo de requisição e resposta. Pré-condição: POST /ingest executado (pasta anterior). Asserts: refused=false, hits não vazio, meta.steps presente e não vazio, timings.search_s e generation_s presentes. Extras agênticos (attempts, regenerations, web_search_used, grounded, final_question) vivem em meta e não são exigidos aqui além de steps."
+          }
+        }
+      ]
+    },
+    {
+      "name": "erros — validação",
+      "description": "FDD seção 6, linha 219: k fora de 1 a 20 ou question vazia devolvem 422 Problem, validação antes do grafo.",
+      "item": [
+        {
+          "name": "POST /ask — 422 k fora do intervalo (k=99)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 422', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('corpo é Problem (title e detail obrigatórios)', function () {",
+                  "    pm.expect(body).to.have.property('title');",
+                  "    pm.expect(body).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"{{question}}\",\n  \"options\": { \"k\": 99 }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": ["{{baseUrl}}"],
+              "path": ["ask"]
+            },
+            "description": "FDD seção 5 (linha 135): 422 = k fora de 1 a 20. Validação acontece antes do grafo (seção 6), então este request não gasta chamada de LLM."
+          }
+        },
+        {
+          "name": "POST /ask — 422 question vazia",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 422', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test('corpo é Problem (title e detail obrigatórios)', function () {",
+                  "    pm.expect(body).to.have.property('title');",
+                  "    pm.expect(body).to.have.property('detail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": ["{{baseUrl}}"],
+              "path": ["ask"]
+            },
+            "description": "FDD seção 5 (linha 135): 422 = question vazia. Contrato 1.2.0: question tem minLength 1. Validação antes do grafo (seção 6), sem custo de LLM."
+          }
+        }
+      ]
+    }
+  ]
+}
