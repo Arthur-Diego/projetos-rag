@@ -1,0 +1,40 @@
+@startuml pipeline-corretivo-container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Diagrama de Containers - rag-05-agentic-corrective (pipeline corretivo CRAG)
+
+Person(arthur, "Arthur", "Autor do projeto de estudo. Opera via CLI local (WSL2).")
+System_Ext(frontend, "Frontend genérico", "Consumidor da API via contrato compartilhado rag-api.yaml (1.2.0). Ignora extras em Answer.meta.")
+
+System_Boundary(rag05, "rag-05-agentic-corrective (local, 127.0.0.1)") {
+    Container(cli_ask, "CLI ask.py", "Python 3.12 / argparse", "Executa o grafo com stream(), imprimindo cada nó; presenter fecha com resposta, hits e caminho (steps).")
+    Container(cli_ingest, "CLI ingest.py", "Python 3.12 / argparse", "Dispara a ingestão do corpus e imprime o IngestionReport.")
+    Container(api, "API serve.py", "FastAPI 0.141.1 + uvicorn", "4 rotas do contrato 1.2.0: POST /ask, POST /ingest, GET /health, GET /capabilities. Erros no formato Problem.")
+    Container(graph, "Grafo corretivo (QueryGraph)", "LangGraph 1.2.9, in-process", "StateGraph com ciclos limitados (ADR-004): retrieve, grade, rewrite, web_search, generate, check_hallucination. Máx. 3 retrieves e 3 gerações.")
+    ContainerDb(faiss, "Índice FAISS", "faiss-cpu 1.14.3, data/faiss/", "Vetor store in-process persistido via save_local/load_local (ADR-002). Embeddings pagos uma vez por corpus.")
+    ContainerDb(pdfs, "Corpus de estudo", "PDFs em pdfs/", "Fonte de verdade do corpus, deliberadamente incompleto. data/faiss/ é derivado e reconstruível.")
+}
+
+System_Ext(openai, "OpenAI", "gpt-4o-mini (geração, grading, reescrita, checagem) e text-embedding-3-small (embeddings).")
+System_Ext(tavily, "Tavily", "Busca web do nó de fallback. Opcional: sem chave, o sistema degrada sem erro.")
+System_Ext(langsmith, "LangSmith", "Tracing do grafo na nuvem (ADR-003). Cada execução vira um trace com os nós como spans.")
+
+Rel(arthur, cli_ask, "Pergunta", "ask.py \"pergunta\" [--k 4]")
+Rel(arthur, cli_ingest, "Ingere o corpus", "ingest.py")
+Rel(frontend, api, "Consome o contrato 1.2.0", "HTTPS/JSON (local: HTTP 127.0.0.1:8080)")
+
+Rel(cli_ask, graph, "Invoca via stream()", "in-process")
+Rel(api, graph, "Invoca no POST /ask", "in-process")
+Rel(api, pdfs, "Lê no POST /ingest (via IngestionFacade)", "PyPDFLoader")
+Rel(cli_ingest, pdfs, "Lê na ingestão (via IngestionFacade)", "PyPDFLoader")
+Rel(cli_ingest, faiss, "Reconstrói e persiste o índice", "save_local")
+Rel(api, faiss, "Reconstrói (ingest) e carrega (ask)", "save_local / load_local")
+Rel(graph, faiss, "Busca k documentos (retrieve)", "similarity search in-process")
+
+Rel(graph, openai, "Geração, grading, reescrita e checagem de alucinação", "HTTPS")
+Rel(cli_ingest, openai, "Embeddings do corpus", "HTTPS")
+Rel(graph, tavily, "Busca web de fallback (após esgotar reescritas)", "HTTPS, degrada sem chave")
+Rel(graph, langsmith, "Envia traces das execuções", "HTTPS, desligado sem as variáveis de ambiente")
+
+SHOW_LEGEND()
+@enduml

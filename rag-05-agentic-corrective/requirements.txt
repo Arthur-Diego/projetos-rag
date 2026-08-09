@@ -1,0 +1,52 @@
+# Versoes conferidas contra o PyPI em 08/08/2026 e fixadas na tabela da secao 8
+# do FDD (fonte: docs/guidelines/README.md).
+# Instale DENTRO do venv: nao ha pip no sistema.
+#   python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+
+langchain==1.3.14
+langchain-openai==1.4.1
+langchain-text-splitters==1.1.2
+langchain-community==0.4.2
+pypdf==6.14.2
+python-dotenv==1.2.2
+
+# O CORACAO DO PROJETO: grafo de estado com ciclos e arestas condicionais. E o
+# que distingue o rag-05 dos projetos 1 a 4, que sao pipelines em linha reta.
+langgraph==1.2.9
+
+# Vector store IN-PROCESS (ADR-002): sem container, sem porta, sem
+# docker-compose.yml. O indice e persistido em data/faiss/ com save_local, de
+# modo que os embeddings do corpus sao pagos uma unica vez.
+#
+# NAO instale langchain-chroma, langchain-qdrant nem langchain-elasticsearch: os
+# armazens dos projetos 1 a 4 ocupam portas nesta mesma maquina e nao tem nada a
+# fazer aqui. O foco deste projeto e o grafo, nao a infraestrutura de busca.
+faiss-cpu==1.14.3
+
+# Busca web de fallback do no web_search. OPCIONAL EM RUNTIME: sem
+# TAVILY_API_KEY o no degrada e registra o passo, e isso nunca vira erro HTTP
+# (secao 6 do FDD). A dependencia, porem, e instalada sempre.
+langchain-tavily==0.2.18
+
+# Verificacao de tipos: obrigatoria, porque os Protocol das fronteiras externas
+# nao sao verificados em runtime. Ver ../docs/guidelines/arquitetura-em-camadas.md
+# secao 6.
+mypy==2.3.0
+
+# API HTTP do contrato compartilhado (../docs/contracts/rag-api.yaml), versao 1.2.0.
+fastapi==0.141.1
+uvicorn==0.52.1
+
+# Testes: arestas condicionais do grafo, tetos do ADR-004, degradacao do
+# web_search e shape da resposta, com dubles. Nenhum teste toca a API paga, a
+# rede ou o LangSmith. Ver docs/guidelines/README.md.
+pytest==9.1.1
+
+# Dependencia REAL da suite: fastapi.testclient e construido sobre httpx. Vinha
+# transitivamente pelo SDK da OpenAI, o que e fragil: uma versao futura do SDK
+# que largue o httpx quebraria os testes por um motivo sem relacao.
+httpx==0.28.1
+
+# O langsmith NAO aparece aqui: ele ja vem como dependencia transitiva do
+# langchain, e o tracing (ADR-003) e ligado por variavel de ambiente, nao por
+# pacote a mais.
