@@ -1,0 +1,43 @@
+%% Sequencia do caminho "banco": Text-to-SQL com autocorrecao
+%% Feature: Roteador multi-fonte (FDD roteador-multi-fonte-fdd.md, secoes 4, 5 e 6)
+%% Teto sql_attempts <= 2: gerar SQL, sanitizar, guarda SELECT-only/allowlist, executar; em erro regenerar.
+sequenceDiagram
+    autonumber
+    participant Node as No text_to_sql
+    participant Svc as TextToSqlService
+    participant Repo as SqlRepository
+    participant LLM as LLM (gpt-4o-mini)
+    participant DB as SQLite (data/vendas.db)
+
+    Node->>Svc: answer(question)
+    Svc->>Repo: schema_info() (so allowlist: pedidos, clientes)
+    Repo-->>Svc: schema textual
+
+    loop enquanto sql_attempts <= 2
+        Svc->>LLM: gerar SQL do schema (+ mensagem de erro anterior, se houver)
+        LLM-->>Svc: SQL candidato
+        Svc->>Svc: sanitizar SQL
+
+        Svc->>Repo: run_select(sql)
+        Note over Repo: Guarda deterministica<br/>SELECT unico sobre pedidos/clientes
+
+        alt SQL proibido pela guarda (nao-SELECT / fora da allowlist)
+            Repo-->>Svc: UnsafeSqlError ("somente SELECT sobre pedidos/clientes")
+            Note over Svc: conta tentativa e<br/>mensagem alimenta a regeneracao
+        else SQL permitido
+            Repo->>DB: executar SELECT
+            alt execucao OK
+                DB-->>Repo: linhas
+                Repo-->>Svc: rows
+                Svc-->>Node: SqlOutcome{sql, rows, attempts, error=None}
+                Note over Node: segue para synthesize
+            else erro de execucao do banco
+                DB-->>Repo: erro SQL
+                Repo-->>Svc: mensagem do banco
+                Note over Svc: conta tentativa e<br/>mensagem do banco alimenta a regeneracao
+            end
+        end
+    end
+
+    Note over Svc,Node: teto esgotado (sql_attempts > 2)
+    Svc-->>Node: SqlOutcome{error preenchido} -> refused=true, meta.sql_error

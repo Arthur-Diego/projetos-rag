@@ -1,0 +1,31 @@
+%% Fluxograma do despacho do roteador multi-fonte
+%% Feature: Roteador multi-fonte (FDD roteador-multi-fonte-fdd.md, secoes 4 e 6)
+%% Do no route pela aresta condicional despachar ate synthesize, com caminhos de degradacao.
+flowchart TD
+    start(["Pergunta entra no RouterState"]) --> route["route<br/>RouterService classifica em Rota{destino, justificativa}"]
+
+    route -->|classificacao OK| despachar{"despachar<br/>aresta condicional por Rota.destino"}
+    route -.->|classificacao falha LLM/parse<br/>steps: classificacao_falhou| retrieveDocs
+
+    despachar -->|documentos| retrieveDocs["retrieve_docs<br/>similarity search no pgvector (k=4)"]
+    despachar -->|banco| textToSql["text_to_sql<br/>gera SQL, sanitiza, guarda, executa<br/>autocorrecao ate sql_attempts <= 2"]
+    despachar -->|web| webSearch["web_search<br/>Tavily, resultados viram documentos efemeros"]
+
+    %% Caminho documentos e suas degradacoes
+    retrieveDocs -->|documents populado| synthesize
+    retrieveDocs -.->|pgvector vazio<br/>IndexEmptyError, HTTP 409| refuseDocs["Recusa honesta<br/>rode a ingestao"]
+    retrieveDocs -.->|Postgres fora<br/>ServiceUnavailableError, HTTP 503| refuseInfra["Problem com receita"]
+
+    %% Caminho banco e sua degradacao
+    textToSql -->|sql_result populado| synthesize
+    textToSql -.->|teto esgotado<br/>refused=true, meta.sql_error| refuseSql["Recusa honesta<br/>SQL nao resolvido"]
+
+    %% Caminho web e sua degradacao
+    webSearch -->|documents efemeros| synthesize
+    webSearch -.->|sem TAVILY_API_KEY ou Tavily fora<br/>refused=true| refuseWeb["Recusa honesta<br/>busca web indisponivel, nunca inventa"]
+
+    synthesize["synthesize<br/>GenerationService redige resposta fundamentada<br/>define source_used"] --> answer(["Answer: text, refused, hits, timings<br/>meta{route, route_reason, source, sql?} + steps"])
+
+    refuseDocs --> answer
+    refuseSql --> answer
+    refuseWeb --> answer
