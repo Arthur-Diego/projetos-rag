@@ -1,0 +1,23 @@
+# Serviço deste projeto: Postgres com a extensão pgvector (caminho "documentos").
+# Suba só ele: docker compose up -d postgres
+# O caminho "banco" usa SQLite embarcado (data/vendas.db), sem container.
+#
+# Credenciais e imagem seguem o docker-compose de referência do README (seção 3.5,
+# "Projeto 6"). A DSN correspondente vai no .env: ver .env.example.
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: ragdb
+    ports: ["5432:5432"]
+    volumes: ["pg_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d ragdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pg_data:

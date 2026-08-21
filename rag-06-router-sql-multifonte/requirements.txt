@@ -1,0 +1,28 @@
+# Stack confirmada em 20/08/2026 (docs/guidelines/README.md). Regra: versões do guia
+# (README, seção "Projeto 6") + patches seguros para FastAPI/uvicorn/mypy/pytest,
+# reaproveitados do rag-05. Instale dentro do venv:
+#   python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+
+# --- Núcleo RAG / grafo ---
+langchain==1.3.14
+langgraph==1.2.9
+langchain-openai==1.4.1
+langchain-community==0.4.2
+
+# --- Caminho documentos: pgvector sobre Postgres (ADR-002) ---
+langchain-postgres==0.0.17
+psycopg[binary]
+
+# --- Caminho web: Tavily (ADR-005) ---
+langchain-tavily==0.2.18
+
+# --- Configuração ---
+python-dotenv==1.2.2
+
+# --- API HTTP (contrato compartilhado, ADR-006) ---
+fastapi==0.141.1
+uvicorn==0.52.1
+
+# --- Qualidade (obrigatória: mypy valida os Protocol das fronteiras) ---
+mypy==2.3.0
+pytest==9.1.1

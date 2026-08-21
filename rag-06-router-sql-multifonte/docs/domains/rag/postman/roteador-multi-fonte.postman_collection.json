@@ -1,0 +1,375 @@
+{
+  "info": {
+    "name": "Roteador multi-fonte",
+    "_postman_id": "rag06-roteador-multi-fonte",
+    "description": "Coleção executável da feature 'Roteador multi-fonte' (rag-06-router-sql-multifonte).\n\nOrigem: docs/domains/rag/features/roteador-multi-fonte-fdd.md (seção 5 — Contratos públicos).\nContrato HTTP compartilhado: ../docs/contracts/rag-api.yaml.\n\nA rota escolhida (documentos|banco|web) e a fonte citada viajam em Answer.meta (additionalProperties:true no contrato); não são campos novos do contrato. Os cenários de rota em POST /ask dependem do estado do backend (índice pgvector populado, seed do SQLite, chaves de API) e do serviço estar de pé — por isso os testes conferem o status HTTP declarado no FDD, e as checagens de meta só rodam quando a resposta é 200.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8081" }
+  ],
+  "item": [
+    {
+      "name": "Perguntar (POST /ask)",
+      "description": "Contrato 1 do FDD (seção 5, linhas 108-138). Uma requisição por natureza de pergunta; cada uma exercita uma rota interna diferente (documentos/banco/web), verificável em meta.route.",
+      "item": [
+        {
+          "name": "ask — rota documentos (política de cancelamento)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "ask" ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Qual a política de cancelamento?\",\n  \"options\": { \"k\": 4 }\n}"
+            },
+            "description": "FDD seção 9, critério 1: deve rotear para 'documentos' e responder dos docs. Exige pgvector populado (rode POST /ingest antes)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200 (FDD seção 5, linha 111)', function () {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  var b = pm.response.json();",
+                  "  pm.test('meta.route == documentos (FDD seção 9, critério 1)', function () {",
+                  "    pm.expect(b).to.have.property('meta');",
+                  "    pm.expect(b.meta.route).to.eql('documentos');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ask — rota banco (pedidos cancelados em março)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "ask" ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Quantos pedidos foram cancelados em março?\",\n  \"options\": { \"k\": 4 }\n}"
+            },
+            "description": "FDD seção 5 (exemplo, linhas 120-138) e seção 9, critério 2: roteia para 'banco', gera e EXECUTA SQL; meta.sql presente. Exige data/vendas.db semeado (seed.py)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200 (FDD seção 5, linha 111)', function () {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  var b = pm.response.json();",
+                  "  pm.test('meta.route == banco e meta.sql presente (FDD seção 9, critério 2)', function () {",
+                  "    pm.expect(b).to.have.property('meta');",
+                  "    pm.expect(b.meta.route).to.eql('banco');",
+                  "    pm.expect(b.meta).to.have.property('sql');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ask — rota web (cotação do dólar hoje)",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "ask" ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Qual a cotação do dólar hoje?\",\n  \"options\": { \"k\": 4 }\n}"
+            },
+            "description": "FDD seção 9, critério 3: roteia para 'web' (ou recusa honesta sem TAVILY_API_KEY, ainda 200 com refused=true — FDD seção 6). meta.route == web."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200 (FDD seção 5, linha 111)', function () {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  var b = pm.response.json();",
+                  "  pm.test('meta.route == web (FDD seção 9, critério 3)', function () {",
+                  "    pm.expect(b).to.have.property('meta');",
+                  "    pm.expect(b.meta.route).to.eql('web');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Ingestão (POST /ingest)",
+      "description": "Contrato 2 do FDD (seção 5, linhas 140-143). Reconstrói o índice pgvector de corpus/; responde IngestionReport.",
+      "item": [
+        {
+          "name": "ingest — reindexar corpus",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": {
+              "raw": "{{baseUrl}}/ingest",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "ingest" ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "description": "Corpo opcional no contrato. Resposta 200 com IngestionReport{pages, chunks, seconds}. 503 se Postgres fora."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200 (FDD seção 5, linha 142)', function () {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  var b = pm.response.json();",
+                  "  pm.test('IngestionReport tem pages, chunks, seconds', function () {",
+                  "    pm.expect(b).to.have.property('pages');",
+                  "    pm.expect(b).to.have.property('chunks');",
+                  "    pm.expect(b).to.have.property('seconds');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Saúde e capacidades",
+      "description": "Contratos 3 e 4 do FDD (seção 5, linhas 145-152). Sondas baratas, sem efeito colateral.",
+      "item": [
+        {
+          "name": "health — status ok|degraded",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "health" ]
+            },
+            "description": "FDD Contrato 3: 200 com status (ok|degraded). 'degraded' também é 200 (Postgres fora ou data/vendas.db ausente), com degraded_reason."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200 (FDD seção 5, linha 147)', function () {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  var b = pm.response.json();",
+                  "  pm.test('status é ok ou degraded', function () {",
+                  "    pm.expect(b.status).to.be.oneOf(['ok', 'degraded']);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "capabilities — features e parameters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/capabilities",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "capabilities" ]
+            },
+            "description": "FDD Contrato 4: features [ask, ingest]; parameters.k (integer, default 4, 1..20)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200 (FDD seção 5, linha 150)', function () {",
+                  "  pm.expect(pm.response.code).to.eql(200);",
+                  "});",
+                  "if (pm.response.code === 200) {",
+                  "  var b = pm.response.json();",
+                  "  pm.test('features contém ask e ingest', function () {",
+                  "    pm.expect(b.features).to.include('ask');",
+                  "    pm.expect(b.features).to.include('ingest');",
+                  "  });",
+                  "  pm.test('parameters.k presente', function () {",
+                  "    pm.expect(b.parameters).to.have.property('k');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "erros",
+      "description": "Casos negativos da matriz de erros (FDD seção 6, linhas 170-181) que mapeiam para um status HTTP concreto numa rota. Cada teste confere o status declarado no FDD. Vários dependem do estado do backend (índice vazio, chave ausente, Postgres fora), sinalizado na descrição do request.",
+      "item": [
+        {
+          "name": "ask — k fora de 1..20 → 422",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "ask" ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Qual a política de cancelamento?\",\n  \"options\": { \"k\": 99 }\n}"
+            },
+            "description": "FDD seção 6, linha 181: k fora de 1..20 → Problem de validação (422)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 422 (FDD seção 5, linha 112; seção 6, linha 181)', function () {",
+                  "  pm.expect(pm.response.code).to.eql(422);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ask — pgvector vazio (rota documentos) → 409",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "ask" ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Qual a política de cancelamento?\",\n  \"options\": { \"k\": 4 }\n}"
+            },
+            "description": "FDD seção 6, linha 177: rota documentos sem índice populado → IndexEmptyError → Problem (409). Depende de pgvector VAZIO — só reproduz antes de POST /ingest."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 409 (FDD seção 5, linha 111; seção 6, linha 177)', function () {",
+                  "  pm.expect(pm.response.code).to.eql(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ask — OPENAI_API_KEY ausente → 500",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": {
+              "raw": "{{baseUrl}}/ask",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "ask" ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Qual a política de cancelamento?\",\n  \"options\": { \"k\": 4 }\n}"
+            },
+            "description": "FDD seção 6, linha 180: OPENAI_API_KEY ausente → exceção de config → Problem (500). Depende do backend estar sem a chave configurada."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 500 (FDD seção 5, linha 114; seção 6, linha 180)', function () {",
+                  "  pm.expect(pm.response.code).to.eql(500);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ingest — Postgres fora → 503",
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "url": {
+              "raw": "{{baseUrl}}/ingest",
+              "host": [ "{{baseUrl}}" ],
+              "path": [ "ingest" ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            },
+            "description": "FDD seção 6, linha 179: Postgres fora (documentos/ingest) → ServiceUnavailableError → Problem (503). Depende do container Postgres DESLIGADO."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 503 (FDD seção 5, linha 143; seção 6, linha 179)', function () {",
+                  "  pm.expect(pm.response.code).to.eql(503);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
